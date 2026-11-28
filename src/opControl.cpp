@@ -22,7 +22,7 @@ bool practiceSkills = false;
 
 // Automatic cascade raise settings
 double autoRaiseCurrent = 1800;
-double autoRaiseAmount = 150;
+double autoRaiseAmount = 250;
 unsigned int autoRaiseDetectionTime = 100;
 int autoRaiseTimeout = 1000;
 
