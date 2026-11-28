@@ -1,4 +1,3 @@
-
 #include "main.h"
 #include "opcontrol.h"
 #include "robotConfigs.h"
@@ -20,6 +19,89 @@ pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
 DriverMode driverMode = PRACTICE;
 bool practiceSkills = false;
+
+// Automatic cascade raise settings
+double autoRaiseCurrent = 1800;
+double autoRaiseAmount = 150;
+unsigned int autoRaiseDetectionTime = 100;
+int autoRaiseTimeout = 1000;
+
+bool autoRaiseTriggered = false;
+bool highCurrentDetected = false;
+unsigned int highCurrentStart = 0;
+
+// Reset automatic cascade raise
+void resetAutoRaise() {
+    autoRaiseTriggered = false;
+    highCurrentDetected = false;
+    highCurrentStart = 0;
+}
+
+// Automatically raise the cascade when an object is grabbed
+void updateAutoRaise(bool intakeHeld, bool manualLiftHeld) {
+    // Reset when the intake button is released
+    if (!intakeHeld) {
+        resetAutoRaise();
+        return;
+    }
+
+    // Manual lift controls override automatic raising
+    if (manualLiftHeld ||
+        isScoringMacroRunning() ||
+        isMatchLoadMoving()) {
+        autoRaiseTriggered = true;
+        highCurrentDetected = false;
+        return;
+    }
+
+    // Only raise once per intake press
+    if (autoRaiseTriggered) {
+        return;
+    }
+
+    // Do not interrupt another lift movement
+    if (isLiftAsyncMoving()) {
+        highCurrentDetected = false;
+        return;
+    }
+
+    double current = getScoringCurrent();
+
+    // Check if the claw is drawing high current
+    if (current >= autoRaiseCurrent && current <= 10000) {
+        if (!highCurrentDetected) {
+            highCurrentDetected = true;
+            highCurrentStart = pros::millis();
+        }
+
+        // Make sure the current stays high long enough
+        if (pros::millis() - highCurrentStart >=
+            autoRaiseDetectionTime) {
+
+            autoRaiseTriggered = true;
+            highCurrentDetected = false;
+
+            double currentPosition = getLiftPosition();
+
+            if (currentPosition >= 0 &&
+                currentPosition < getMaxLiftPosition()) {
+
+                double targetPosition = std::min(
+                    currentPosition + autoRaiseAmount,
+                    getMaxLiftPosition()
+                );
+
+                liftToPositionAsync(
+                    targetPosition,
+                    autoRaiseTimeout
+                );
+            }
+        }
+    } else {
+        highCurrentDetected = false;
+        highCurrentStart = 0;
+    }
+}
 
 void updateDriverCurves(double &steerExpo, double &throttleExpo) {
     if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y)) {
@@ -103,9 +185,25 @@ void competitionDriver() {
     updateCascadeMacroButton();
     updateToggles();
 
-    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
+    bool liftUpHeld = controller.get_digital(
+        pros::E_CONTROLLER_DIGITAL_R1
+    );
+
+    bool liftDownHeld = controller.get_digital(
+        pros::E_CONTROLLER_DIGITAL_L1
+    );
+
+    bool intakeHeld = controller.get_digital(
+        pros::E_CONTROLLER_DIGITAL_R2
+    );
+
+    bool outtakeHeld = controller.get_digital(
+        pros::E_CONTROLLER_DIGITAL_L2
+    );
+
+    if (liftUpHeld) {
         liftUp();
-    } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
+    } else if (liftDownHeld) {
         liftDown();
     } else if (!isScoringMacroRunning() &&
                !isLiftAsyncMoving() &&
@@ -116,13 +214,19 @@ void competitionDriver() {
     updateMatchLoad();
 
     // Ratchet claw
-    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2)) {
+    if (intakeHeld) {
         scoringClose();
-    } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
+    } else if (outtakeHeld) {
         scoringOpen();
     } else {
         scoringStop();
     }
+
+    // Automatically raise the cascade during intake
+    updateAutoRaise(
+        intakeHeld,
+        liftUpHeld || liftDownHeld
+    );
 
     pros::delay(25);
 }
@@ -135,9 +239,25 @@ void skillsDriver() {
     updateCascadeMacroButton();
     updateToggles();
 
-    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
+    bool liftUpHeld = controller.get_digital(
+        pros::E_CONTROLLER_DIGITAL_L1
+    );
+
+    bool liftDownHeld = controller.get_digital(
+        pros::E_CONTROLLER_DIGITAL_L2
+    );
+
+    bool intakeHeld = controller.get_digital(
+        pros::E_CONTROLLER_DIGITAL_R1
+    );
+
+    bool outtakeHeld = controller.get_digital(
+        pros::E_CONTROLLER_DIGITAL_R2
+    );
+
+    if (liftUpHeld) {
         liftUp();
-    } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
+    } else if (liftDownHeld) {
         liftDown();
     } else if (!isScoringMacroRunning() &&
                !isLiftAsyncMoving() &&
@@ -148,13 +268,19 @@ void skillsDriver() {
     updateMatchLoad();
 
     // Ratchet claw
-    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
+    if (intakeHeld) {
         scoringClose();
-    } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2)) {
+    } else if (outtakeHeld) {
         scoringOpen();
     } else {
         scoringStop();
     }
+
+    // Automatically raise the cascade during intake
+    updateAutoRaise(
+        intakeHeld,
+        liftUpHeld || liftDownHeld
+    );
 
     pros::delay(25);
 }
@@ -164,6 +290,7 @@ void practiceDriver() {
     if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_X) &&
         controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) {
         togglesStop();
+        resetAutoRaise();
         practiceSkills = false;
         controller.rumble(".-");
         pros::delay(500);
@@ -173,6 +300,7 @@ void practiceDriver() {
         controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_B)) {
         updateToggles();
         togglesStop();
+        resetAutoRaise();
         practiceSkills = true;
         controller.rumble("-...");
         pros::delay(500);
