@@ -1,4 +1,3 @@
-
 #include "main.h"
 #include "robotConfigs.h"
 #include "opcontrol.h"
@@ -178,8 +177,19 @@ constexpr double TEMP_BURNOUT = 55.0;
 
 // Update the brain screen
 void updateScreenTask() {
+    double peakClawCurrent = 0;
+    unsigned int lastScreenUpdate = pros::millis() - 250;
+
     while (true) {
-        if (autonConfirmed) {
+        double clawCurrent = getScoringCurrent();
+
+        if (clawCurrent >= 0 && clawCurrent <= 10000) {
+            peakClawCurrent = std::max(peakClawCurrent, clawCurrent);
+        }
+
+        if (autonConfirmed && pros::millis() - lastScreenUpdate >= 250) {
+            lastScreenUpdate = pros::millis();
+
             auto pose = chassis.getPose();
             char line[96];
 
@@ -236,6 +246,23 @@ void updateScreenTask() {
             );
             odomScreen.println(line);
 
+            // Show live and peak claw current
+            if (clawCurrent >= 0 && clawCurrent <= 10000) {
+                std::snprintf(
+                    line, sizeof(line),
+                    "Claw: %.0f mA  Peak: %.0f mA",
+                    clawCurrent, peakClawCurrent
+                );
+            } else {
+                std::snprintf(
+                    line, sizeof(line),
+                    "Claw: Error  Peak: %.0f mA",
+                    peakClawCurrent
+                );
+            }
+
+            odomScreen.println(line);
+
             odomScreen.println(
                 driverMode == COMPETITION ? "Mode: Competition" :
                 driverMode == SKILLS ? "Mode: Skills" :
@@ -247,10 +274,9 @@ void updateScreenTask() {
             }
 
             odomScreen.render();
-            pros::delay(250);
-        } else {
-            pros::delay(50);
         }
+
+        pros::delay(20);
     }
 }
 
@@ -494,16 +520,16 @@ void competition_initialize() {
 
 // Run the selected autonomous
 void autonomous() {
-if (selectedAutonName == "Left Auton") {
-AutonCompLeft();
-} else if (selectedAutonName == "Right Auton") {
-AutonCompRight();
-} else if (selectedAutonName == "Skills Auton") {
-AutonSkills();
-}
+    if (selectedAutonName == "Left Auton") {
+        AutonCompLeft();
+    } else if (selectedAutonName == "Right Auton") {
+        AutonCompRight();
+    } else if (selectedAutonName == "Skills Auton") {
+        AutonSkills();
+    }
 
-// Stop all motors when autonomous finishes
-stopPracticeAutonMotors();
+    // Stop all motors when autonomous finishes
+    stopPracticeAutonMotors();
 }
 
 void opcontrol() {

@@ -1,4 +1,3 @@
-
 #include "scoring.h"
 #include "main.h"
 
@@ -30,4 +29,9 @@ void scoringStop() {
 // Get the claw motor temperature
 double getScoringTemperature() {
     return scoringMotor.get_temperature();
+}
+
+// Get the claw motor current
+double getScoringCurrent() {
+    return scoringMotor.get_current_draw();
 }

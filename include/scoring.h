@@ -1,4 +1,3 @@
-
 #pragma once
 
 // Ratchet claw setup
@@ -11,3 +10,4 @@ void scoringStop();
 
 // Ratchet claw information
 double getScoringTemperature();
+double getScoringCurrent();
