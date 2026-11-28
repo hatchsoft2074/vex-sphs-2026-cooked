@@ -7,8 +7,8 @@
 // Right front 9, right back 2.
 // Check motor directions before driving.
 
-pros::MotorGroup left_motor_group({9, 2}, pros::MotorGears::blue);
-pros::MotorGroup right_motor_group({-20, -18}, pros::MotorGears::blue);
+pros::MotorGroup left_motor_group({-20, -18}, pros::MotorGears::blue);
+pros::MotorGroup right_motor_group({9, 2}, pros::MotorGears::blue);
 
 // Drivetrain settings
 lemlib::Drivetrain drivetrain(
@@ -21,7 +21,7 @@ lemlib::Drivetrain drivetrain(
 );
 
 // IMU on port 1
-pros::Imu imu(-1);
+pros::Imu imu(1);
 
 // Horizontal tracking sensor on port 10
 pros::Rotation horizontal_encoder(10);
@@ -67,9 +67,9 @@ lemlib::ControllerSettings lateral_controller(
 
 // Angular (turning) PID controller
 lemlib::ControllerSettings angular_controller(
-    17.5,   // proportional gain (kP)
+    4,   // proportional gain (kP)
     0,   // integral gain (kI)
-    14,   // derivative gain (kD)
+    3,   // derivative gain (kD)
     0,   // anti windup
     0,   // small error range, in degrees
     0, // small error range timeout, in milliseconds

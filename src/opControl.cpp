@@ -52,7 +52,7 @@ void drive(double steerExpo, double throttleExpo) {
     // Reverse forward and steering
     chassis.arcade(
         throttleCurve.curve(leftY),
-        -steerCurve.curve(rightX),
+        steerCurve.curve(rightX),
         true
     );
 }
