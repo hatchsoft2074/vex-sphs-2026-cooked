@@ -1,3 +1,4 @@
+
 #include "main.h"
 #include "robotConfigs.h"
 #include "opcontrol.h"
@@ -14,13 +15,15 @@
 #include <cstdio>
 #include <string>
 
-// Old autonomous routines must be updated for the new robot.
+// auton selector, old autons still need updating
 rd::Selector selector({
     {"Left Auton", AutonCompLeft},
     {"Right Auton", AutonCompRight},
     {"Skills Auton", AutonSkills}
 });
 
+
+// brain display
 class OdomScreen {
 private:
     rd_view_t* view;
@@ -44,6 +47,7 @@ public:
         lv_img_set_src(image, &image_dsc);
         lv_obj_align(image, LV_ALIGN_BOTTOM_RIGHT, -10, -10);
 
+        // overheating warning
         warnBar = lv_obj_create(root);
         lv_obj_set_size(warnBar, lv_pct(100), 30);
         lv_obj_align(warnBar, LV_ALIGN_TOP_MID, 0, 0);
@@ -102,7 +106,7 @@ bool practiceCancelHeld = false;
 bool autonConfirmed = false;
 std::string selectedAutonName = "Left Auton";
 
-// Stop the drivetrain, cascade, claw, and toggles
+// stops everything
 void stopPracticeAutonMotors() {
     chassis.cancelAllMotions();
     left_motor_group.move(0);
@@ -115,7 +119,7 @@ void stopPracticeAutonMotors() {
     togglesStop();
 }
 
-// Clean up a finished practice task
+// removes old auton task
 void clearFinishedPracticeTask() {
     if (practiceAutonTask != nullptr && !practiceAutonRunning.load()) {
         practiceAutonTask->remove();
@@ -134,6 +138,7 @@ void startPracticeAuton() {
 
     practiceAutonRunning.store(true);
 
+    // run auton in a seperate task
     practiceAutonTask = new pros::Task([]() {
         autonomous();
         stopPracticeAutonMotors();
@@ -160,7 +165,7 @@ void cancelPracticeAuton() {
     controller.rumble("..");
 }
 
-// Find the hottest motor in a group
+// gets highest motor temp in the group
 double hottestInGroup(pros::MotorGroup& group) {
     double hottest = 0;
 
@@ -175,7 +180,7 @@ double hottestInGroup(pros::MotorGroup& group) {
 
 constexpr double TEMP_BURNOUT = 55.0;
 
-// Update the brain screen
+// updates brain screen
 void updateScreenTask() {
     double peakClawCurrent = 0;
     unsigned int lastScreenUpdate = pros::millis() - 250;
@@ -238,7 +243,7 @@ void updateScreenTask() {
             );
             odomScreen.println(line);
 
-            // Show all four temperatures together
+            // motor temps
             std::snprintf(
                 line, sizeof(line),
                 "Temp - DT: %.0f Lift: %.0f Claw: %.0f Tog: %.0f",
@@ -246,7 +251,7 @@ void updateScreenTask() {
             );
             odomScreen.println(line);
 
-            // Show live and peak claw current
+            // current and highest current recorded
             if (clawCurrent >= 0 && clawCurrent <= 10000) {
                 std::snprintf(
                     line, sizeof(line),
@@ -280,7 +285,7 @@ void updateScreenTask() {
     }
 }
 
-// Wait for a new screen touch
+// wait until screen isnt being held
 void waitForTouchRelease() {
     while (true) {
         auto touch = pros::screen::touch_status();
@@ -294,7 +299,7 @@ void waitForTouchRelease() {
     }
 }
 
-// Select Competition, Skills, or Practice
+// driver mode menu
 void selectDriverMode() {
     pros::screen::erase();
     pros::screen::print(
@@ -321,6 +326,7 @@ void selectDriverMode() {
     while (true) {
         auto touch = pros::screen::touch_status();
 
+        // check where the screen was pressed
         if (touch.touch_status == pros::E_TOUCH_PRESSED &&
             touch.x >= 40 && touch.x <= 440) {
 
@@ -344,7 +350,7 @@ void selectDriverMode() {
     }
 }
 
-// Select an autonomous routine
+// choose auton and press a to confirm
 void selectAutonomous() {
     selector.focus();
 
@@ -368,7 +374,6 @@ void selectAutonomous() {
     }
 }
 
-// Confirm Skills mode
 void confirmSkills() {
     odomScreen.focus();
     odomScreen.clear();
@@ -387,7 +392,7 @@ void confirmSkills() {
     controller.rumble(".");
 }
 
-// Set up MVLib logging
+// mvlib logging stuff
 void setupWatches(mvlib::Logger& logger) {
     logger.watch(
         "Cascade Height",
@@ -475,6 +480,7 @@ void setupWatches(mvlib::Logger& logger) {
     );
 }
 
+// runs when robot starts
 void initialize() {
     auto& logger = mvlib::Logger::getInstance();
 
@@ -518,7 +524,7 @@ void disabled() {
 void competition_initialize() {
 }
 
-// Run the selected autonomous
+// runs whichever auton was selected
 void autonomous() {
     if (selectedAutonName == "Left Auton") {
         AutonCompLeft();
@@ -528,7 +534,6 @@ void autonomous() {
         AutonSkills();
     }
 
-    // Stop all motors when autonomous finishes
     stopPracticeAutonMotors();
 }
 
@@ -546,6 +551,7 @@ void opcontrol() {
                 pros::E_CONTROLLER_DIGITAL_RIGHT
             );
 
+            // right arrow cancels practice auton
             if (rightHeld &&
                 !practiceCancelHeld &&
                 practiceAutonRunning.load()) {
@@ -554,6 +560,7 @@ void opcontrol() {
 
             practiceCancelHeld = rightHeld;
 
+            // dont run driver controls during auton
             if (practiceAutonRunning.load()) {
                 pros::delay(10);
                 continue;
@@ -561,6 +568,7 @@ void opcontrol() {
 
             clearFinishedPracticeTask();
 
+            // y starts practice auton
             if (yPressed && !rightHeld) {
                 startPracticeAuton();
                 pros::delay(10);
@@ -568,6 +576,7 @@ void opcontrol() {
             }
         }
 
+        // run controls for selected mode
         if (driverMode == COMPETITION) {
             competitionDriver();
         } else if (driverMode == SKILLS) {

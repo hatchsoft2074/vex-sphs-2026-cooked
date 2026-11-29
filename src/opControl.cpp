@@ -1,3 +1,4 @@
+
 #include "main.h"
 #include "opcontrol.h"
 #include "robotConfigs.h"
@@ -10,6 +11,7 @@
 lemlib::ExpoDriveCurve throttle_curve(3, 10, 1.019);
 lemlib::ExpoDriveCurve steer_curve(3, 10, 1.019);
 
+// driver expo settings
 double anshSteerExpo = 1.019;
 double anshThrottleExpo = 1.019;
 double evaSteerExpo = 1.019;
@@ -20,9 +22,9 @@ pros::Controller controller(pros::E_CONTROLLER_MASTER);
 DriverMode driverMode = PRACTICE;
 bool practiceSkills = false;
 
-// Automatic cascade raise settings
+// auto raise settings
 double autoRaiseCurrent = 1800;
-double autoRaiseAmount = 350;
+double autoRaiseAmount = 300;
 unsigned int autoRaiseDetectionTime = 35;
 int autoRaiseTimeout = 1000;
 
@@ -30,22 +32,21 @@ bool autoRaiseTriggered = false;
 bool highCurrentDetected = false;
 unsigned int highCurrentStart = 0;
 
-// Reset automatic cascade raise
 void resetAutoRaise() {
     autoRaiseTriggered = false;
     highCurrentDetected = false;
     highCurrentStart = 0;
 }
 
-// Automatically raise the cascade when an object is grabbed
+// raises the cascade when the claw grabs something
 void updateAutoRaise(bool intakeHeld, bool manualLiftHeld) {
-    // Reset when the intake button is released
+    // reset when intake is released
     if (!intakeHeld) {
         resetAutoRaise();
         return;
     }
 
-    // Manual lift controls override automatic raising
+    // manual controls have priority
     if (manualLiftHeld ||
         isScoringMacroRunning() ||
         isMatchLoadMoving()) {
@@ -54,12 +55,11 @@ void updateAutoRaise(bool intakeHeld, bool manualLiftHeld) {
         return;
     }
 
-    // Only raise once per intake press
+    // only raise once per press
     if (autoRaiseTriggered) {
         return;
     }
 
-    // Do not interrupt another lift movement
     if (isLiftAsyncMoving()) {
         highCurrentDetected = false;
         return;
@@ -67,14 +67,14 @@ void updateAutoRaise(bool intakeHeld, bool manualLiftHeld) {
 
     double current = getScoringCurrent();
 
-    // Check if the claw is drawing high current
+    // check the claw current
     if (current >= autoRaiseCurrent && current <= 10000) {
         if (!highCurrentDetected) {
             highCurrentDetected = true;
             highCurrentStart = pros::millis();
         }
 
-        // Make sure the current stays high long enough
+        // check how long current has been high
         if (pros::millis() - highCurrentStart >=
             autoRaiseDetectionTime) {
 
@@ -103,6 +103,7 @@ void updateAutoRaise(bool intakeHeld, bool manualLiftHeld) {
     }
 }
 
+// hold y and use dpad to change expo
 void updateDriverCurves(double &steerExpo, double &throttleExpo) {
     if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y)) {
         if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_LEFT))
@@ -131,7 +132,6 @@ void drive(double steerExpo, double throttleExpo) {
     lemlib::ExpoDriveCurve throttleCurve(3, 10, throttleExpo);
     lemlib::ExpoDriveCurve steerCurve(3, 10, steerExpo);
 
-    // Reverse forward and steering
     chassis.arcade(
         throttleCurve.curve(leftY),
         steerCurve.curve(rightX),
@@ -139,7 +139,7 @@ void drive(double steerExpo, double throttleExpo) {
     );
 }
 
-// DOWN starts the cascade lowering macro
+// down arrow lowers cascade
 void updateCascadeMacroButton() {
     if (!controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y) &&
         controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_DOWN)) {
@@ -149,7 +149,7 @@ void updateCascadeMacroButton() {
     updateScoringMacro();
 }
 
-// Hold B to spin the toggles
+// hold b for toggles
 void updateToggles() {
     static bool waitForRelease = false;
 
@@ -161,7 +161,7 @@ void updateToggles() {
         pros::E_CONTROLLER_DIGITAL_X
     );
 
-    // Prevent movement when switching practice drivers
+    // dont spin when switching drivers
     if (driverMode == PRACTICE && xHeld && bHeld) {
         waitForRelease = true;
     }
@@ -177,7 +177,7 @@ void updateToggles() {
     }
 }
 
-// Ansh competition controls
+// ansh controls
 void competitionDriver() {
     updateDriverCurves(anshSteerExpo, anshThrottleExpo);
     drive(anshSteerExpo, anshThrottleExpo);
@@ -213,7 +213,7 @@ void competitionDriver() {
 
     updateMatchLoad();
 
-    // Ratchet claw
+    // claw
     if (intakeHeld) {
         scoringClose();
     } else if (outtakeHeld) {
@@ -222,7 +222,6 @@ void competitionDriver() {
         scoringStop();
     }
 
-    // Automatically raise the cascade during intake
     updateAutoRaise(
         intakeHeld,
         liftUpHeld || liftDownHeld
@@ -231,7 +230,7 @@ void competitionDriver() {
     pros::delay(25);
 }
 
-// Eva skills controls
+// eva controls
 void skillsDriver() {
     updateDriverCurves(evaSteerExpo, evaThrottleExpo);
     drive(evaSteerExpo, evaThrottleExpo);
@@ -267,7 +266,7 @@ void skillsDriver() {
 
     updateMatchLoad();
 
-    // Ratchet claw
+    // claw
     if (intakeHeld) {
         scoringClose();
     } else if (outtakeHeld) {
@@ -276,7 +275,6 @@ void skillsDriver() {
         scoringStop();
     }
 
-    // Automatically raise the cascade during intake
     updateAutoRaise(
         intakeHeld,
         liftUpHeld || liftDownHeld
@@ -285,7 +283,7 @@ void skillsDriver() {
     pros::delay(25);
 }
 
-// Practice mode switches between drivers
+// x+a for ansh, x+b for eva
 void practiceDriver() {
     if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_X) &&
         controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) {

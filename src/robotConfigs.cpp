@@ -2,15 +2,14 @@
 #include "main.h"
 #include "robotConfigs.h"
 
-// Motor positions are relative to the brain.
-// Left front 20, left back 18.
-// Right front 9, right back 2.
-// Check motor directions before driving.
+// motor ports relative to the brain
+// left front 20, left back 18
+// right front 9, right back 2
 
 pros::MotorGroup left_motor_group({-20, -18}, pros::MotorGears::blue);
 pros::MotorGroup right_motor_group({9, 2}, pros::MotorGears::blue);
 
-// Drivetrain settings
+// drivetrain settings
 lemlib::Drivetrain drivetrain(
     &left_motor_group,
     &right_motor_group,
@@ -20,30 +19,25 @@ lemlib::Drivetrain drivetrain(
     2
 );
 
-// IMU on port 1
+// sensors
 pros::Imu imu(1);
-
-// Horizontal tracking sensor on port 10
 pros::Rotation horizontal_encoder(10);
-
-// Vertical tracking sensor on port 16
 pros::Rotation vertical_encoder(-16);
 
-// Horizontal tracking wheel
+// tracking wheels
 lemlib::TrackingWheel horizontal_tracking_wheel(
     &horizontal_encoder,
     lemlib::Omniwheel::NEW_2,
     0
 );
 
-// Vertical tracking wheel
 lemlib::TrackingWheel vertical_tracking_wheel(
     &vertical_encoder,
     lemlib::Omniwheel::NEW_2,
     0
 );
 
-// Odometry settings
+// odom
 lemlib::OdomSensors sensors(
     &vertical_tracking_wheel,
     nullptr,
@@ -52,34 +46,32 @@ lemlib::OdomSensors sensors(
     &imu
 );
 
-// Lateral (forward/backward) PID controller
+// pid for driving
 lemlib::ControllerSettings lateral_controller(
-    13.5,  // proportional gain (kP)
-    0,   // integral gain (kI)
-    36,   // derivative gain (kD)
-    0,   // anti windup
-    0,   // small error range, in inches
-    0, // small error range timeout, in milliseconds
-    0,   // large error range, in inches
-    0, // large error range timeout, in milliseconds
-    0    // maximum acceleration (slew)
+    13.5, // kp
+    0, // ki
+    36, // kd
+    0, // anti windup
+    0, // small error
+    0, // small error timeout
+    0, // large error
+    0, // large error timeout
+    0 // slew
 );
 
-// Angular (turning) PID controller
+// pid for turning
 lemlib::ControllerSettings angular_controller(
-    4,   // proportional gain (kP)
-    0,   // integral gain (kI)
-    3,   // derivative gain (kD)
-    0,   // anti windup
-    0,   // small error range, in degrees
-    0, // small error range timeout, in milliseconds
-    0,   // large error range, in degrees
-    0, // large error range timeout, in milliseconds
-    0    // maximum acceleration (slew)
+    4, // kp
+    0, // ki
+    3, // kd
+    0, // anti windup
+    0, // small error
+    0, // small error timeout
+    0, // large error
+    0, // large error timeout
+    0 // slew
 );
 
-
-// Chassis
 lemlib::Chassis chassis(
     drivetrain,
     lateral_controller,

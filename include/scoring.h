@@ -1,13 +1,12 @@
+
 #pragma once
 
-// Ratchet claw setup
 void scoringSetup();
 
-// Ratchet claw controls
 void scoringClose();
 void scoringOpen();
 void scoringStop();
 
-// Ratchet claw information
+// motor info
 double getScoringTemperature();
 double getScoringCurrent();

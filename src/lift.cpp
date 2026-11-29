@@ -4,18 +4,15 @@
 #include <algorithm>
 #include <atomic>
 
-// Cascade winch motors
-// Left: 21
-// Top right: 15
-// Bottom right: 19
-
+// winch motors
+// left 21, top right 15, bottom right 19
 pros::Motor liftMotor1(21);
 pros::Motor liftMotor2(-15);
 pros::Motor liftMotor3(-19);
 
 int liftSpeed = 127;
 
-// Cascade positions
+// cascade heights
 double matchLoadPosition = 0;
 double normalLiftPosition = 0;
 double maxLiftPosition = 2690;
@@ -25,13 +22,13 @@ double liftPositionTolerance = 20;
 bool matchLoadMoving = false;
 double matchLoadTarget = 0;
 
-// Async lift settings
+// async movement stuff
 std::atomic<bool> liftAsyncMoving(false);
 std::atomic<double> liftAsyncTarget(0);
 std::atomic<unsigned int> liftAsyncStart(0);
 std::atomic<unsigned int> liftAsyncTimeout(3000);
 
-// Move all three winch motors together
+// moves all 3 motors
 static void moveAllLiftMotors(int speed) {
     liftMotor1.move(speed);
     liftMotor2.move(speed);
@@ -56,7 +53,7 @@ void liftSetup() {
     liftMotor2.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
     liftMotor3.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
 
-    // Start with the cascade fully lowered
+    // cascade needs to start all the way down
     liftMotor1.tare_position();
     liftMotor2.tare_position();
     liftMotor3.tare_position();
@@ -65,7 +62,7 @@ void liftSetup() {
     liftAsyncMoving = false;
     liftStop();
 
-    // Background lift controller
+    // runs in the background for async movement
     static pros::Task liftTask([] {
         while (true) {
             if (liftAsyncMoving.load()) {
@@ -85,12 +82,11 @@ void liftSetup() {
     });
 }
 
-// Position 0 is fully lowered
 double getLiftPosition() {
     return liftMotor1.get_position();
 }
 
-// Return the hottest winch motor temperature
+// gets the hottest cascade motor
 double getLiftTemperature() {
     return std::max({
         liftMotor1.get_temperature(),
@@ -111,7 +107,7 @@ double getMaxLiftPosition() {
     return maxLiftPosition;
 }
 
-// Manual lift up at full speed
+// manual up
 void liftUp() {
     liftAsyncMoving = false;
     cancelMatchLoad();
@@ -124,7 +120,7 @@ void liftUp() {
     moveAllLiftMotors(liftSpeed);
 }
 
-// Manual lift down at full speed
+// manual down
 void liftDown() {
     liftAsyncMoving = false;
     cancelMatchLoad();
@@ -137,7 +133,7 @@ void liftDown() {
     moveAllLiftMotors(-liftSpeed);
 }
 
-// Move toward a target at full speed
+// moves towards the target
 bool moveLiftToPosition(double targetPosition) {
     targetPosition = std::clamp(
         targetPosition,
@@ -161,7 +157,7 @@ bool moveLiftToPosition(double targetPosition) {
     return true;
 }
 
-// Move lift and wait until it finishes
+// waits for the cascade to finish
 void liftToPosition(double targetPosition, int timeout) {
     cancelLiftAsync();
     cancelMatchLoad();
@@ -182,7 +178,7 @@ void liftToPosition(double targetPosition, int timeout) {
     liftStop();
 }
 
-// Start moving lift without waiting
+// moves without waiting
 void liftToPositionAsync(double targetPosition, int timeout) {
     cancelMatchLoad();
 
@@ -198,7 +194,7 @@ void liftToPositionAsync(double targetPosition, int timeout) {
     liftAsyncMoving = true;
 }
 
-// Match-load button lowers the cascade to 0
+// lowers to 0
 void toggleMatchLoad() {
     cancelLiftAsync();
 
@@ -206,7 +202,6 @@ void toggleMatchLoad() {
     matchLoadMoving = true;
 }
 
-// Update the lowering macro
 void updateMatchLoad() {
     if (!matchLoadMoving) {
         return;

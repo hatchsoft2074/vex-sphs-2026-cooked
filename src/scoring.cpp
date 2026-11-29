@@ -1,7 +1,8 @@
+
 #include "scoring.h"
 #include "main.h"
 
-// Ratchet claw motor on port 14
+// claw motor
 pros::Motor scoringMotor(14);
 
 int scoringSpeed = 127;
@@ -11,27 +12,24 @@ void scoringSetup() {
     scoringMotor.move(0);
 }
 
-// Close the ratchet claw
 void scoringClose() {
     scoringMotor.move(scoringSpeed);
 }
 
-// Open the ratchet claw
 void scoringOpen() {
     scoringMotor.move(-scoringSpeed);
 }
 
-// Stop the ratchet claw
 void scoringStop() {
     scoringMotor.move(0);
 }
 
-// Get the claw motor temperature
+// motor temp
 double getScoringTemperature() {
     return scoringMotor.get_temperature();
 }
 
-// Get the claw motor current
+// current in mA
 double getScoringCurrent() {
     return scoringMotor.get_current_draw();
 }

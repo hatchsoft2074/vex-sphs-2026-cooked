@@ -3,21 +3,19 @@
 #include "main.h"
 #include "lift.h"
 
-// Cascade lowering macro
+// lowering macro
 bool scoringMacroEnabled = false;
 
 void startScoringMacro() {
-    // Stop previous automatic movement
     cancelLiftAsync();
     cancelMatchLoad();
 
-    // Start lowering to position 0
+    // lower the cascade all the way
     scoringMacroEnabled = true;
     liftToPositionAsync(0, 5000);
 }
 
 void updateScoringMacro() {
-    // Stop tracking when movement finishes
     if (scoringMacroEnabled && !isLiftAsyncMoving()) {
         scoringMacroEnabled = false;
     }
