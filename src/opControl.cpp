@@ -23,7 +23,7 @@ DriverMode driverMode = PRACTICE;
 bool practiceSkills = false;
 
 // auto raise settings
-double autoRaiseCurrent = 1800;
+double autoRaiseCurrent = 9999999; // was 1800 b4
 double autoRaiseAmount = 300;
 unsigned int autoRaiseDetectionTime = 35;
 int autoRaiseTimeout = 1000;
