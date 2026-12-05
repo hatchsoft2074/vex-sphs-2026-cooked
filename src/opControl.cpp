@@ -1,4 +1,3 @@
-
 #include "main.h"
 #include "opcontrol.h"
 #include "robotConfigs.h"
@@ -21,6 +20,9 @@ pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
 DriverMode driverMode = PRACTICE;
 bool practiceSkills = false;
+
+// automatic toggle settings
+bool autoTogglesEnabled = true;
 
 // auto raise settings
 double autoRaiseCurrent = 9999999; // was 1800 b4
@@ -149,9 +151,12 @@ void updateCascadeMacroButton() {
     updateScoringMacro();
 }
 
-// hold b for toggles
+// x enables/disables automatic toggles
+// b manually spins the toggles
 void updateToggles() {
     static bool waitForRelease = false;
+    static bool xWasHeld = false;
+    static bool xUsedForCombo = false;
 
     bool bHeld = controller.get_digital(
         pros::E_CONTROLLER_DIGITAL_B
@@ -161,18 +166,60 @@ void updateToggles() {
         pros::E_CONTROLLER_DIGITAL_X
     );
 
-    // dont spin when switching drivers
-    if (driverMode == PRACTICE && xHeld && bHeld) {
-        waitForRelease = true;
+    bool aHeld = controller.get_digital(
+        pros::E_CONTROLLER_DIGITAL_A
+    );
+
+    // protect practice driver switching combos
+    if (driverMode == PRACTICE && xHeld) {
+        if (aHeld || bHeld) {
+            xUsedForCombo = true;
+        }
+
+        if (bHeld) {
+            waitForRelease = true;
+        }
     }
 
+    // toggle automatic mode when x is released
+    if (!xHeld && xWasHeld) {
+        if (!xUsedForCombo) {
+            autoTogglesEnabled = !autoTogglesEnabled;
+
+            if (autoTogglesEnabled) {
+                controller.rumble(".");
+            } else {
+                controller.rumble("..");
+            }
+        }
+
+        xUsedForCombo = false;
+    }
+
+    xWasHeld = xHeld;
+
+    // wait until b is released after switching drivers
     if (!bHeld) {
         waitForRelease = false;
     }
 
-    if (bHeld && !waitForRelease) {
+    // dont move toggles during driver switching
+    if (waitForRelease ||
+        (driverMode == PRACTICE &&
+         xHeld && xUsedForCombo)) {
+
+        togglesStop();
+
+    } else if (bHeld) {
+        // manual override
         togglesSpin();
+
+    } else if (autoTogglesEnabled) {
+        // automatically correct field toggles
+        autoToggle();
+
     } else {
+        // automatic toggles disabled
         togglesStop();
     }
 }
@@ -287,7 +334,11 @@ void skillsDriver() {
 void practiceDriver() {
     if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_X) &&
         controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) {
+
+        // register combo before switching drivers
+        updateToggles();
         togglesStop();
+
         resetAutoRaise();
         practiceSkills = false;
         controller.rumble(".-");
@@ -296,8 +347,11 @@ void practiceDriver() {
 
     if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_X) &&
         controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_B)) {
+
+        // register combo before switching drivers
         updateToggles();
         togglesStop();
+
         resetAutoRaise();
         practiceSkills = true;
         controller.rumble("-...");

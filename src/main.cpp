@@ -1,4 +1,3 @@
-
 #include "main.h"
 #include "robotConfigs.h"
 #include "opcontrol.h"
@@ -15,13 +14,12 @@
 #include <cstdio>
 #include <string>
 
-// auton selector, old autons still need updating
+// auton selector
 rd::Selector selector({
     {"Left Auton", AutonCompLeft},
     {"Right Auton", AutonCompRight},
     {"Skills Auton", AutonSkills}
 });
-
 
 // brain display
 class OdomScreen {
@@ -138,7 +136,7 @@ void startPracticeAuton() {
 
     practiceAutonRunning.store(true);
 
-    // run auton in a seperate task
+    // run auton in a separate task
     practiceAutonTask = new pros::Task([]() {
         autonomous();
         stopPracticeAutonMotors();
@@ -189,10 +187,15 @@ void updateScreenTask() {
         double clawCurrent = getScoringCurrent();
 
         if (clawCurrent >= 0 && clawCurrent <= 10000) {
-            peakClawCurrent = std::max(peakClawCurrent, clawCurrent);
+            peakClawCurrent = std::max(
+                peakClawCurrent,
+                clawCurrent
+            );
         }
 
-        if (autonConfirmed && pros::millis() - lastScreenUpdate >= 250) {
+        if (autonConfirmed &&
+            pros::millis() - lastScreenUpdate >= 250) {
+
             lastScreenUpdate = pros::millis();
 
             auto pose = chassis.getPose();
@@ -278,6 +281,13 @@ void updateScreenTask() {
                 odomScreen.println("Auton: " + selectedAutonName);
             }
 
+            // selected alliance color
+            odomScreen.println(
+                getToggleAlliance() ?
+                "Alliance: RED" :
+                "Alliance: BLUE"
+            );
+
             odomScreen.render();
         }
 
@@ -302,6 +312,7 @@ void waitForTouchRelease() {
 // driver mode menu
 void selectDriverMode() {
     pros::screen::erase();
+
     pros::screen::print(
         pros::E_TEXT_MEDIUM, 20, 20, "DRIVER MODE"
     );
@@ -350,6 +361,66 @@ void selectDriverMode() {
     }
 }
 
+// alliance color menu
+void selectAlliance() {
+    waitForTouchRelease();
+
+    pros::screen::set_eraser(0x000000);
+    pros::screen::erase();
+
+    pros::screen::set_pen(0xFFFFFF);
+    pros::screen::print(
+        pros::E_TEXT_MEDIUM, 150, 20,
+        "SELECT ALLIANCE"
+    );
+
+    // red button
+    pros::screen::set_pen(0xCC0000);
+    pros::screen::fill_rect(30, 60, 225, 210);
+
+    pros::screen::set_pen(0xFFFFFF);
+    pros::screen::print(
+        pros::E_TEXT_LARGE, 95, 120, "RED"
+    );
+
+    // blue button
+    pros::screen::set_pen(0x0044DD);
+    pros::screen::fill_rect(255, 60, 450, 210);
+
+    pros::screen::set_pen(0xFFFFFF);
+    pros::screen::print(
+        pros::E_TEXT_LARGE, 310, 120, "BLUE"
+    );
+
+    while (true) {
+        auto touch = pros::screen::touch_status();
+
+        if (touch.touch_status == pros::E_TOUCH_PRESSED &&
+            touch.y >= 60 && touch.y <= 210) {
+
+            // red alliance selected
+            if (touch.x >= 30 && touch.x <= 225) {
+                setToggleAlliance(true);
+                break;
+            }
+
+            // blue alliance selected
+            if (touch.x >= 255 && touch.x <= 450) {
+                setToggleAlliance(false);
+                break;
+            }
+        }
+
+        pros::delay(20);
+    }
+
+    controller.rumble(".");
+    waitForTouchRelease();
+
+    pros::screen::set_pen(0xFFFFFF);
+    pros::screen::erase();
+}
+
 // choose auton and press a to confirm
 void selectAutonomous() {
     selector.focus();
@@ -362,7 +433,9 @@ void selectAutonomous() {
         auto chosen = selector.get_auton();
 
         if (chosen.has_value() &&
-            controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) {
+            controller.get_digital_new_press(
+                pros::E_CONTROLLER_DIGITAL_A
+            )) {
 
             selectedAutonName = chosen->name;
             autonConfirmed = true;
@@ -378,13 +451,22 @@ void confirmSkills() {
     odomScreen.focus();
     odomScreen.clear();
     odomScreen.println("Skills ready - press A");
+
+    odomScreen.println(
+        getToggleAlliance() ?
+        "Alliance: RED" :
+        "Alliance: BLUE"
+    );
+
     odomScreen.render();
 
     while (controller.get_digital(pros::E_CONTROLLER_DIGITAL_A)) {
         pros::delay(20);
     }
 
-    while (!controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) {
+    while (!controller.get_digital_new_press(
+        pros::E_CONTROLLER_DIGITAL_A
+    )) {
         pros::delay(20);
     }
 
@@ -499,8 +581,13 @@ void initialize() {
     scoringSetup();
     togglesSetup();
 
+    // choose competition, skills, or practice
     selectDriverMode();
 
+    // choose red or blue alliance
+    selectAlliance();
+
+    // choose autonomous
     if (driverMode == COMPETITION ||
         driverMode == PRACTICE) {
         selectAutonomous();
