@@ -5,7 +5,7 @@
 // claw motor
 pros::Motor scoringMotor(14);
 
-int scoringSpeed = 127;
+int scoringSpeed = 80;
 
 void scoringSetup() {
     scoringMotor.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
