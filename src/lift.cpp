@@ -15,7 +15,7 @@ int liftSpeed = 127;
 // cascade heights
 double matchLoadPosition = 0;
 double normalLiftPosition = 0;
-double maxLiftPosition = 2690;
+double maxLiftPosition = 3130;
 
 double liftPositionTolerance = 20;
 
