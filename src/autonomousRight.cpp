@@ -68,14 +68,14 @@ chassis.turnToHeading(90, 1300, {.maxSpeed = 127, .minSpeed = 0}, false);
 liftToPosition(30,1500);
 liftToPosition(getNormalLiftPosition(), 500);
 scoringClose();
-chassis.moveToPoint(56.75, 63.75, 1800, {.forwards = true, .maxSpeed = 30, .minSpeed = 0}, false);
+chassis.moveToPoint(57.5, 63.75, 1800, {.forwards = true, .maxSpeed = 45, .minSpeed = 0}, false);
 liftToPositionAsync(300, 4000);
 
 chassis.moveToPoint(46.75, 63.5, 900, {.forwards = false, .maxSpeed = 127, .minSpeed = 0}, false);
 chassis.turnToHeading(180, 900, {.maxSpeed = 127, .minSpeed = 0}, false);
 liftToPositionAsync(1675, 4000);
 
-chassis.moveToPoint(46, 26.5, 1950, {.forwards = true, .maxSpeed = 60, .minSpeed = 0}, false);
+chassis.moveToPoint(46, 26.5, 2050, {.forwards = true, .maxSpeed = 60, .minSpeed = 0}, false);
 chassis.turnToHeading(180, 300, {.maxSpeed = 60, .minSpeed = 0}, false);
 scoringStop();
 liftToPosition(1450, 850);
@@ -85,15 +85,14 @@ chassis.turnToHeading(90, 1000, {.maxSpeed = 127, .minSpeed = 0}, false);
 liftToPosition(30,1800);
 liftToPosition(getNormalLiftPosition(), 500);
 scoringClose();
-chassis.moveToPoint(56.75, 64.5, 1800, {.forwards = true, .maxSpeed = 127, .minSpeed = 0}, false);
+chassis.moveToPoint(57.25, 64.5, 1800, {.forwards = true, .maxSpeed = 55, .minSpeed = 0}, false);
 liftToPositionAsync(300, 4000);
 
 chassis.moveToPoint(46.75, 63.5, 900, {.forwards = false, .maxSpeed = 127, .minSpeed = 0}, false);
 chassis.turnToHeading(180, 900, {.maxSpeed = 127, .minSpeed = 0}, false);
 liftToPositionAsync(2080, 4000);
 
-chassis.moveToPoint(46.5, 27.25, 2300, {.forwards = true, .maxSpeed = 45, .minSpeed = 0}, false);
-chassis.turnToHeading(180, 300, {.maxSpeed = 45, .minSpeed = 0}, false);
+chassis.moveToPoint(46.5, 27.25, 2700, {.forwards = true, .maxSpeed = 45, .minSpeed = 0}, false);
 scoringStop();
 liftToPosition(1850, 850);
 scoringOpen();
