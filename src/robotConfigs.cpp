@@ -28,13 +28,13 @@ pros::Rotation vertical_encoder(-16);
 lemlib::TrackingWheel horizontal_tracking_wheel(
     &horizontal_encoder,
     lemlib::Omniwheel::NEW_2,
-    0
+    0.5
 );
 
 lemlib::TrackingWheel vertical_tracking_wheel(
     &vertical_encoder,
     lemlib::Omniwheel::NEW_2,
-    0
+    1.5
 );
 
 // odom
