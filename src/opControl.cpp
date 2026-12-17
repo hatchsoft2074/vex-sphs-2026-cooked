@@ -21,6 +21,10 @@ pros::Controller controller(pros::E_CONTROLLER_MASTER);
 DriverMode driverMode = PRACTICE;
 bool practiceSkills = false;
 
+// Pneumatic wedge on Brain three-wire port A.
+pros::adi::DigitalOut wedge('A', false);
+bool wedgeState = false;
+
 // automatic toggle settings
 bool autoTogglesEnabled = true;
 
@@ -79,7 +83,6 @@ void updateAutoRaise(bool intakeHeld, bool manualLiftHeld) {
         // check how long current has been high
         if (pros::millis() - highCurrentStart >=
             autoRaiseDetectionTime) {
-
             autoRaiseTriggered = true;
             highCurrentDetected = false;
 
@@ -87,7 +90,6 @@ void updateAutoRaise(bool intakeHeld, bool manualLiftHeld) {
 
             if (currentPosition >= 0 &&
                 currentPosition < getMaxLiftPosition()) {
-
                 double targetPosition = std::min(
                     currentPosition + autoRaiseAmount,
                     getMaxLiftPosition()
@@ -128,8 +130,13 @@ void updateDriverCurves(double &steerExpo, double &throttleExpo) {
 }
 
 void drive(double steerExpo, double throttleExpo) {
-    int leftY = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
-    int rightX = controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);
+    int leftY = controller.get_analog(
+        pros::E_CONTROLLER_ANALOG_LEFT_Y
+    );
+
+    int rightX = controller.get_analog(
+        pros::E_CONTROLLER_ANALOG_RIGHT_X
+    );
 
     lemlib::ExpoDriveCurve throttleCurve(3, 10, throttleExpo);
     lemlib::ExpoDriveCurve steerCurve(3, 10, steerExpo);
@@ -151,12 +158,16 @@ void updateCascadeMacroButton() {
     updateScoringMacro();
 }
 
-// x enables/disables automatic toggles
-// b manually spins the toggles
+// X toggles the wedge.
+// A enables or disables automatic toggles.
+// B manually spins toggles.
 void updateToggles() {
     static bool waitForRelease = false;
+
     static bool xWasHeld = false;
+    static bool aWasHeld = false;
     static bool xUsedForCombo = false;
+    static bool aUsedForCombo = false;
 
     bool bHeld = controller.get_digital(
         pros::E_CONTROLLER_DIGITAL_B
@@ -170,20 +181,41 @@ void updateToggles() {
         pros::E_CONTROLLER_DIGITAL_A
     );
 
-    // protect practice driver switching combos
+    // Reset combination tracking at the start of each press.
+    if (xHeld && !xWasHeld) {
+        xUsedForCombo = false;
+    }
+
+    if (aHeld && !aWasHeld) {
+        aUsedForCombo = false;
+    }
+
+    // Protect practice driver-selection combinations.
     if (driverMode == PRACTICE && xHeld) {
-        if (aHeld || bHeld) {
+        if (aHeld) {
             xUsedForCombo = true;
+            aUsedForCombo = true;
         }
 
         if (bHeld) {
+            xUsedForCombo = true;
             waitForRelease = true;
         }
     }
 
-    // toggle automatic mode when x is released
+    // Toggle the wedge when X is released.
     if (!xHeld && xWasHeld) {
         if (!xUsedForCombo) {
+            wedgeState = !wedgeState;
+            wedge.set_value(wedgeState);
+        }
+
+        xUsedForCombo = false;
+    }
+
+    // Toggle automatic mode when A is released.
+    if (!aHeld && aWasHeld) {
+        if (!aUsedForCombo) {
             autoTogglesEnabled = !autoTogglesEnabled;
 
             if (autoTogglesEnabled) {
@@ -193,33 +225,29 @@ void updateToggles() {
             }
         }
 
-        xUsedForCombo = false;
+        aUsedForCombo = false;
     }
 
     xWasHeld = xHeld;
+    aWasHeld = aHeld;
 
-    // wait until b is released after switching drivers
+    // Wait until B is released after switching drivers.
     if (!bHeld) {
         waitForRelease = false;
     }
 
-    // dont move toggles during driver switching
+    // Do not move toggles during driver switching.
     if (waitForRelease ||
         (driverMode == PRACTICE &&
          xHeld && xUsedForCombo)) {
-
         togglesStop();
-
     } else if (bHeld) {
         // manual override
         togglesSpin();
-
     } else if (autoTogglesEnabled) {
         // automatically correct field toggles
         autoToggle();
-
     } else {
-        // automatic toggles disabled
         togglesStop();
     }
 }
@@ -334,8 +362,7 @@ void skillsDriver() {
 void practiceDriver() {
     if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_X) &&
         controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) {
-
-        // register combo before switching drivers
+        // Register combo before switching drivers.
         updateToggles();
         togglesStop();
 
@@ -347,8 +374,7 @@ void practiceDriver() {
 
     if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_X) &&
         controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_B)) {
-
-        // register combo before switching drivers
+        // Register combo before switching drivers.
         updateToggles();
         togglesStop();
 
