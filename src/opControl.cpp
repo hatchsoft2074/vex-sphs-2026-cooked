@@ -22,7 +22,7 @@ DriverMode driverMode = PRACTICE;
 bool practiceSkills = false;
 
 // Pneumatic wedge on Brain three-wire port A.
-pros::adi::DigitalOut wedge('A', false);
+pros::adi::DigitalOut wedge('B', false);
 bool wedgeState = false;
 
 // automatic toggle settings

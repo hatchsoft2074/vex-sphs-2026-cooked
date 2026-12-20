@@ -1,4 +1,3 @@
-
 #pragma once
 
 void liftSetup();
@@ -17,6 +16,7 @@ double getMaxLiftPosition();
 bool moveLiftToPosition(double targetPosition);
 
 void liftToPosition(double targetPosition, int timeout = 3000);
+void liftToPosition(double targetPosition, int timeout, int downPower);
 void liftToPositionAsync(double targetPosition, int timeout = 3000);
 
 bool isLiftAsyncMoving();

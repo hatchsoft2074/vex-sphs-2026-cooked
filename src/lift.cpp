@@ -1,34 +1,28 @@
-
 #include "lift.h"
 #include "main.h"
 #include <algorithm>
 #include <atomic>
 
-// winch motors
-// left 21, top right 15, bottom right 19
+// Winch motors: left 21, top right 15, bottom right 19.
 pros::Motor liftMotor1(21);
 pros::Motor liftMotor2(-15);
 pros::Motor liftMotor3(-19);
 
 int liftSpeed = 127;
 
-// cascade heights
 double matchLoadPosition = 0;
 double normalLiftPosition = 0;
 double maxLiftPosition = 3130;
-
 double liftPositionTolerance = 20;
 
 bool matchLoadMoving = false;
 double matchLoadTarget = 0;
 
-// async movement stuff
 std::atomic<bool> liftAsyncMoving(false);
 std::atomic<double> liftAsyncTarget(0);
 std::atomic<unsigned int> liftAsyncStart(0);
 std::atomic<unsigned int> liftAsyncTimeout(3000);
 
-// moves all 3 motors
 static void moveAllLiftMotors(int speed) {
     liftMotor1.move(speed);
     liftMotor2.move(speed);
@@ -53,7 +47,7 @@ void liftSetup() {
     liftMotor2.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
     liftMotor3.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
 
-    // cascade needs to start all the way down
+    // Start with the cascade fully lowered.
     liftMotor1.tare_position();
     liftMotor2.tare_position();
     liftMotor3.tare_position();
@@ -62,13 +56,12 @@ void liftSetup() {
     liftAsyncMoving = false;
     liftStop();
 
-    // runs in the background for async movement
     static pros::Task liftTask([] {
         while (true) {
             if (liftAsyncMoving.load()) {
-                double target = liftAsyncTarget.load();
-                unsigned int start = liftAsyncStart.load();
-                unsigned int timeout = liftAsyncTimeout.load();
+                const double target = liftAsyncTarget.load();
+                const unsigned int start = liftAsyncStart.load();
+                const unsigned int timeout = liftAsyncTimeout.load();
 
                 if (moveLiftToPosition(target) ||
                     pros::millis() - start >= timeout) {
@@ -86,7 +79,6 @@ double getLiftPosition() {
     return liftMotor1.get_position();
 }
 
-// gets the hottest cascade motor
 double getLiftTemperature() {
     return std::max({
         liftMotor1.get_temperature(),
@@ -107,7 +99,6 @@ double getMaxLiftPosition() {
     return maxLiftPosition;
 }
 
-// manual up
 void liftUp() {
     liftAsyncMoving = false;
     cancelMatchLoad();
@@ -120,7 +111,6 @@ void liftUp() {
     moveAllLiftMotors(liftSpeed);
 }
 
-// manual down
 void liftDown() {
     liftAsyncMoving = false;
     cancelMatchLoad();
@@ -133,15 +123,9 @@ void liftDown() {
     moveAllLiftMotors(-liftSpeed);
 }
 
-// moves towards the target
-bool moveLiftToPosition(double targetPosition) {
-    targetPosition = std::clamp(
-        targetPosition,
-        0.0,
-        maxLiftPosition
-    );
-
-    double error = targetPosition - getLiftPosition();
+static bool moveLiftToPositionWithDownPower(double targetPosition, int downPower) {
+    targetPosition = std::clamp(targetPosition, 0.0, maxLiftPosition);
+    const double error = targetPosition - getLiftPosition();
 
     if (error > liftPositionTolerance) {
         moveAllLiftMotors(liftSpeed);
@@ -149,7 +133,7 @@ bool moveLiftToPosition(double targetPosition) {
     }
 
     if (error < -liftPositionTolerance) {
-        moveAllLiftMotors(-liftSpeed);
+        moveAllLiftMotors(-downPower);
         return false;
     }
 
@@ -157,18 +141,24 @@ bool moveLiftToPosition(double targetPosition) {
     return true;
 }
 
-// waits for the cascade to finish
+bool moveLiftToPosition(double targetPosition) {
+    return moveLiftToPositionWithDownPower(targetPosition, liftSpeed);
+}
+
 void liftToPosition(double targetPosition, int timeout) {
+    liftToPosition(targetPosition, timeout, liftSpeed);
+}
+
+void liftToPosition(double targetPosition, int timeout, int downPower) {
     cancelLiftAsync();
     cancelMatchLoad();
 
-    unsigned int start = pros::millis();
+    const int power = std::clamp(downPower, 1, 127);
+    const auto start = pros::millis();
+    const auto duration = static_cast<unsigned int>(std::max(0, timeout));
 
-    while (
-        pros::millis() - start <
-        static_cast<unsigned int>(std::max(0, timeout))
-    ) {
-        if (moveLiftToPosition(targetPosition)) {
+    while (pros::millis() - start < duration) {
+        if (moveLiftToPositionWithDownPower(targetPosition, power)) {
             break;
         }
 
@@ -178,23 +168,16 @@ void liftToPosition(double targetPosition, int timeout) {
     liftStop();
 }
 
-// moves without waiting
 void liftToPositionAsync(double targetPosition, int timeout) {
     cancelMatchLoad();
 
     liftAsyncMoving = false;
-    liftAsyncTarget = std::clamp(
-        targetPosition,
-        0.0,
-        maxLiftPosition
-    );
-    liftAsyncTimeout =
-        static_cast<unsigned int>(std::max(0, timeout));
+    liftAsyncTarget = std::clamp(targetPosition, 0.0, maxLiftPosition);
+    liftAsyncTimeout = static_cast<unsigned int>(std::max(0, timeout));
     liftAsyncStart = pros::millis();
     liftAsyncMoving = true;
 }
 
-// lowers to 0
 void toggleMatchLoad() {
     cancelLiftAsync();
 
