@@ -564,6 +564,12 @@ void setupWatches(mvlib::Logger& logger) {
 
 // runs when robot starts
 void initialize() {
+    // Capture the countdown state before IMU calibration.
+    const bool autonomousCountdown =
+        pros::competition::is_connected() &&
+        pros::competition::is_disabled() &&
+        pros::competition::is_autonomous();
+
     auto& logger = mvlib::Logger::getInstance();
 
     logger.setRobot({
@@ -581,18 +587,20 @@ void initialize() {
     scoringSetup();
     togglesSetup();
 
-    // choose competition, skills, or practice
-    selectDriverMode();
-
-    // choose red or blue alliance
-    selectAlliance();
-
-    // choose autonomous
-    if (driverMode == COMPETITION ||
-        driverMode == PRACTICE) {
-        selectAutonomous();
+    if (autonomousCountdown) {
+        driverMode = COMPETITION;
+        selectedAutonName = "Right Auton";
+        autonConfirmed = true;
+        setToggleAlliance(true);
     } else {
-        confirmSkills();
+        selectDriverMode();
+        selectAlliance();
+
+        if (driverMode == COMPETITION || driverMode == PRACTICE) {
+            selectAutonomous();
+        } else {
+            confirmSkills();
+        }
     }
 
     odomScreen.focus();

@@ -112,6 +112,8 @@ void liftUp() {
 }
 
 void liftDown() {
+    constexpr int manualDownPower = 80;
+
     liftAsyncMoving = false;
     cancelMatchLoad();
 
@@ -120,7 +122,7 @@ void liftDown() {
         return;
     }
 
-    moveAllLiftMotors(-liftSpeed);
+    moveAllLiftMotors(-manualDownPower);
 }
 
 static bool moveLiftToPositionWithDownPower(double targetPosition, int downPower) {
